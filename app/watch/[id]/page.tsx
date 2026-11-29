@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { categories, type Video } from '@/lib/data'
+import { getUploadedVideo, getPublicVideos, recordWatchHistory } from '@/lib/videos'
+import { getSession } from '@/lib/auth-utils'
 import { getYouTubeVideo, searchYouTubeVideos, YouTubeApiError } from '@/lib/youtube'
 import { VideoCard } from '@/components/video-card'
 import { VideoActions } from '@/components/watch/video-actions'
@@ -9,7 +11,16 @@ import { VideoDescription } from '@/components/watch/video-description'
 import { Comments } from '@/components/watch/comments'
 import { YouTubeError } from '@/components/youtube-error'
 
-async function findVideo(id: string) {
+async function findUploaded(id: string) {
+  if (!id.startsWith('st_')) return undefined
+  try {
+    return await getUploadedVideo(id)
+  } catch {
+    return undefined
+  }
+}
+
+async function findYouTube(id: string) {
   try {
     return await getYouTubeVideo(id)
   } catch {
@@ -19,22 +30,25 @@ async function findVideo(id: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
-  const video = await findVideo(id)
+  const video = await findUploaded(id) ?? await findYouTube(id)
   return { title: video ? `${video.title} — StreamTube` : 'Watch on StreamTube' }
 }
 
 export default async function WatchPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  let video
+  let video: Video | undefined
   let loadError = false
 
-  try {
-    video = await getYouTubeVideo(id)
-  } catch {
-    loadError = true
+  video = await findUploaded(id)
+  if (!video) {
+    try {
+      video = await getYouTubeVideo(id)
+    } catch {
+      loadError = true
+    }
   }
 
-  if (loadError) {
+  if (!video && loadError) {
     return (
       <div className="px-4">
         <YouTubeError message="This video could not load. Check the service configuration and try again." />
@@ -43,10 +57,15 @@ export default async function WatchPage({ params }: { params: Promise<{ id: stri
   }
   if (!video) notFound()
 
+  const session = await getSession()
+  if (session?.user) await recordWatchHistory(session.user.id, video).catch(() => undefined)
+
   const categoryLabel = categories.find((category) => category.slug === video.category)?.label
   let related: Video[] = []
   try {
-    related = await searchYouTubeVideos({ q: categoryLabel ?? video.channelInfo.name, category: video.category || undefined })
+    related = video.source === 'uploaded'
+      ? await getPublicVideos({ category: video.category, excludeId: video.id, limit: 12 })
+      : await searchYouTubeVideos({ q: categoryLabel ?? video.channelInfo.name, category: video.category || undefined })
   } catch (error) {
     if (!(error instanceof YouTubeApiError)) related = []
   }
@@ -56,15 +75,28 @@ export default async function WatchPage({ params }: { params: Promise<{ id: stri
     <div className="mx-auto flex max-w-[1700px] flex-col gap-6 px-0 pb-8 sm:px-4 sm:pt-4 lg:flex-row lg:px-6">
       <div className="min-w-0 flex-1">
         <div className="aspect-video w-full overflow-hidden bg-black sm:rounded-xl">
-          <iframe
-            key={video.youtubeId}
-            src={video.src}
-            title={video.title}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            className="size-full border-0"
-          />
+          {video.source === 'uploaded' ? (
+            <video
+              key={video.id}
+              src={video.src}
+              poster={video.thumbnail || undefined}
+              controls
+              playsInline
+              preload="metadata"
+              aria-label={video.title}
+              className="size-full"
+            />
+          ) : (
+            <iframe
+              key={video.youtubeId}
+              src={video.src}
+              title={video.title}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              className="size-full border-0"
+            />
+          )}
         </div>
         <div className="px-4 sm:px-0">
           <h1 className="mt-3 text-lg font-bold leading-snug sm:text-xl">{video.title}</h1>

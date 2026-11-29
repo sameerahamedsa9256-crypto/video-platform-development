@@ -9,11 +9,13 @@ import {
   Gamepad2,
   GraduationCap,
   Home,
+  History,
   Laptop,
   Music2,
   Newspaper,
   Plane,
   Trophy,
+  Video,
   X,
   SquarePlay,
   type LucideIcon,
@@ -91,6 +93,8 @@ function FullNav({ onNavigate }: { onNavigate?: () => void }) {
       {mainLinks.map((l) => (
         <NavItem key={l.href} {...l} active={isLinkActive(l.href)} onNavigate={onNavigate} />
       ))}
+      <NavItem href="/history" label="History" icon={History} active={isLinkActive('/history')} onNavigate={onNavigate} />
+      <NavItem href="/videos" label="Your videos" icon={Video} active={isLinkActive('/videos')} onNavigate={onNavigate} />
 
       <hr className="my-3 border-border" />
       <h2 className="px-3 pb-1 text-base font-semibold">Subscriptions</h2>
@@ -201,7 +205,9 @@ export function Sidebar() {
 }
 
 export function MobileBottomNav() {
+  const pathname = usePathname()
   const { isLinkActive } = useActive()
+  if (pathname === '/sign-in' || pathname === '/sign-up') return null
   return (
     <nav
       aria-label="Mobile"

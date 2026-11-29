@@ -9,8 +9,8 @@ import './globals.css'
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist' })
 
 export const metadata: Metadata = {
-  title: 'StreamTube — Watch, share and discover videos',
-  description: 'Browse, search, and watch videos on StreamTube.',
+  title: 'StreamTube 2.0 — Watch, share and discover videos',
+  description: 'Watch videos, create your channel, and share your own uploads on StreamTube.',
   icons: {
     icon: [
       {
