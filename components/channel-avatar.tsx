@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import type { Channel } from '@/lib/data'
 
@@ -11,12 +12,14 @@ export function ChannelAvatar({ channel, className }: { channel: Channel; classN
     <span
       aria-hidden="true"
       className={cn(
-        'flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white',
+        'relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-sm font-semibold text-white',
         channel.avatarColor,
         className,
       )}
     >
-      {initials}
+      {channel.image ? (
+        <Image src={channel.image} alt="" fill sizes="36px" className="object-cover" />
+      ) : initials}
     </span>
   )
 }

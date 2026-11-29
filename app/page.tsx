@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { SearchX } from 'lucide-react'
 import { categories, type Video } from '@/lib/data'
+import { getPublicVideos } from '@/lib/videos'
 import { searchYouTubeVideos, YouTubeApiError } from '@/lib/youtube'
 import { CategoryChips } from '@/components/category-chips'
 import { FeaturedVideo } from '@/components/featured-video'
@@ -14,33 +15,37 @@ export default async function HomePage({
 }) {
   const { q, category } = await searchParams
   const categoryLabel = categories.find((c) => c.slug === category)?.label
-  let results: Video[] = []
-  let errorMessage: string | undefined
-
-  try {
-    results = await searchYouTubeVideos({ q, category })
-  } catch (error) {
-    errorMessage = error instanceof YouTubeApiError
-      ? error.message
+  const [youtubeResult, uploadsResult] = await Promise.allSettled([
+    searchYouTubeVideos({ q, category }),
+    getPublicVideos({ q, category, limit: 24 }),
+  ])
+  const youtubeVideos = youtubeResult.status === 'fulfilled' ? youtubeResult.value : []
+  const uploadedVideos = uploadsResult.status === 'fulfilled' ? uploadsResult.value : []
+  const errorMessage = youtubeResult.status === 'rejected'
+    ? youtubeResult.reason instanceof YouTubeApiError
+      ? youtubeResult.reason.message
       : 'Videos could not load right now. Please try again later.'
-  }
+    : undefined
 
   const isLandingPage = !q?.trim() && !category
-  const featuredVideo = isLandingPage ? results[0] : undefined
-  const videos = featuredVideo ? results.slice(1) : results
+  const featuredVideo = isLandingPage ? youtubeVideos[0] : undefined
+  const videos: Video[] = [
+    ...uploadedVideos,
+    ...(featuredVideo ? youtubeVideos.slice(1) : youtubeVideos),
+  ]
 
   return (
     <div className="px-4 pb-8">
       <CategoryChips active={category} />
       <h1 className="sr-only">{q ? `Search results for ${q}` : categoryLabel ?? 'Home'}</h1>
-      {errorMessage ? (
+      {errorMessage && videos.length === 0 ? (
         <YouTubeError message={errorMessage} />
       ) : (
         <>
           {featuredVideo && <FeaturedVideo video={featuredVideo} />}
           {q && (
             <p className="mb-4 text-sm text-muted-foreground">
-              {results.length} {results.length === 1 ? 'result' : 'results'} for{' '}
+              {videos.length} {videos.length === 1 ? 'result' : 'results'} for{' '}
               <span className="font-medium text-foreground">{`"${q}"`}</span>
             </p>
           )}

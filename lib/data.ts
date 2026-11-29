@@ -3,6 +3,7 @@ export type Channel = {
   name: string
   subscribers?: number
   avatarColor: string
+  image?: string
 }
 
 export type Comment = {
@@ -16,6 +17,7 @@ export type Comment = {
 export type Video = {
   id: string
   youtubeId: string
+  source?: 'youtube' | 'uploaded'
   title: string
   description: string
   thumbnail: string
